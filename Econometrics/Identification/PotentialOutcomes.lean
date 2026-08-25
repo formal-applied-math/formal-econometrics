@@ -187,7 +187,7 @@ private lemma measurable_decide_mem {α : Type*} [MeasurableSpace α] {s : Set �
     funext x
     by_cases hx : x ∈ s <;> simp [hx]
   rw [hEq]
-  exact Measurable.piecewise measurable_const measurable_const hs
+  exact Measurable.piecewise hs measurable_const measurable_const
 
 /-- The mean over one assignment group, read off the joint law: `k` reads the
 realized outcome pair (pre, post), and conditioning happens on the fiber of the
