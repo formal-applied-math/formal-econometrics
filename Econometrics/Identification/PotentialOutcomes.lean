@@ -158,10 +158,12 @@ variable [MeasurableSpace Ω]
 the assignment. The pushforward of this triple is the law of the observables.
 
 The assignment coordinate is `decide (ω ∈ treated)` rather than an `if`, keeping
-the definition instance-free; its measurability is
-`measurable_decide_mem` below. -/
+the definition instance-free; its measurability is `measurable_decide_mem` below,
+and the decidability instance is pinned explicitly so every downstream statement
+sees the same one. -/
 noncomputable def Model.observedTriple (m : Model Ω) : Ω → ℝ × ℝ × Bool :=
-  fun ω ↦ (m.Y false .pre ω, m.observed.outcome .post ω, decide (ω ∈ m.treated))
+  fun ω ↦ (m.Y false .pre ω, m.observed.outcome .post ω,
+    @decide (ω ∈ m.treated) (Classical.propDecidable _))
 
 /-- The law of the observables: the pushforward of the realized triple along `μ`.
 
@@ -189,7 +191,7 @@ realized outcome pair (pre, post), and conditioning happens on the fiber of the
 assignment coordinate — inside the data's sample space, not on `Ω`. -/
 noncomputable def condMeanLaw (ν : Measure (ℝ × ℝ × Bool)) (b : Bool)
     (k : ℝ → ℝ → ℝ) : ℝ :=
-  ∫ x, k x.1 x.2.1 ∂(ν[{y : ℝ × ℝ × Bool | y.2.2 = b}])
+  ∫ x, k x.1 x.2.1 ∂(ν[|{y : ℝ × ℝ × Bool | y.2.2 = b}])
 
 lemma groupSet_measurable (b : Bool) :
     MeasurableSet ({y : ℝ × ℝ × Bool | y.2.2 = b} : Set _) :=
@@ -206,12 +208,10 @@ lemma condMeanLaw_map {Ω : Type*} [MeasurableSpace Ω] {f : Ω → ℝ × ℝ �
       (fun y : ℝ × ℝ × Bool => k y.1 y.2.1) (μ.map f)) :
     condMeanLaw (μ.map f) b k
       = condMean μ {ω | (f ω).2.2 = b} fun ω ↦ k (f ω).1 (f ω).2.1 := by
-  have hpre : ({y : ℝ × ℝ × Bool | y.2.2 = b} : Set _).preimage f
-      = {ω | (f ω).2.2 = b} := rfl
-  rw [condMeanLaw, ProbabilityTheory.cond, integral_smul_measure,
+  simp only [condMeanLaw, condMean, ProbabilityTheory.cond]
+  rw [integral_smul_measure,
     Measure.map_apply_of_aemeasurable hf (groupSet_measurable b),
-    setIntegral_map (groupSet_measurable b) hg hf]
-  rw [condMean, ProbabilityTheory.cond, integral_smul_measure]
+    setIntegral_map (groupSet_measurable b) hg hf, integral_smul_measure]
   rfl
 
 /-- The realization of a model is a random element whenever the identification
@@ -233,8 +233,6 @@ lemma Model.aemeasurable_observedTriple (m : Model Ω) {μ : Measure Ω}
     rw [Model.observed_outcome_post]
     exact AEMeasurable.add (find (m.Y true .post) h₁ m.treated hT)
       (find (m.Y false .post) h₀ m.treatedᶜ hT.compl)
-  show AEMeasurable
-    (fun ω ↦ ((m.Y false .pre ω, m.observed.outcome .post ω), decide (ω ∈ m.treated))) μ
   exact AEMeasurable.prodMk (AEMeasurable.prodMk hpre.aemeasurable hpost)
     (measurable_decide_mem hT).aemeasurable
 

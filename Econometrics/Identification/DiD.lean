@@ -124,14 +124,13 @@ lemma condMeanLaw_observedTriple (m : Model Ω) (μ : Measure Ω)
     (h₀ : Integrable (m.Y false .post) μ)
     (hpre : Integrable (m.Y false .pre) μ)
     (b : Bool) (k : ℝ → ℝ → ℝ) (s : Set Ω)
-    (hs : {ω | decide (ω ∈ m.treated) = b} = s)
+    (hs : {ω | (m.observedTriple ω).2.2 = b} = s)
     (hg : AEStronglyMeasurable
       (fun y : ℝ × ℝ × Bool => k y.1 y.2.1) (μ.map m.observedTriple)) :
     condMeanLaw (m.observedLaw μ) b k
       = condMean μ s fun ω ↦ k (m.Y false .pre ω) (m.observed.outcome .post ω) := by
   rw [Model.observedLaw,
     condMeanLaw_map (m.aemeasurable_observedTriple hT h₁ h₀ hpre) b k hg]
-  simp only [Model.observedTriple]
   rwa [hs]
 
 /-! ### Identification -/
@@ -163,7 +162,7 @@ theorem Model.att_eq_didContrast (m : Model Ω) (μ : Measure Ω)
         = condMean μ s (m.Y false .post) - condMean μ s (m.Y false .pre) :=
     condMean_sub (h₀.cond s) (hpre.cond s)
   rw [Model.ParallelTrends, key, key] at hPT
-  have hmean (b : Bool) (s : Set Ω) (hs : {ω | decide (ω ∈ m.treated) = b} = s)
+  have hmean (b : Bool) (s : Set Ω) (hs : {ω | (m.observedTriple ω).2.2 = b} = s)
       (k : ℝ → ℝ → ℝ)
       (hM : Measurable fun y : ℝ × ℝ × Bool => k y.1 y.2.1) :
       condMeanLaw (m.observedLaw μ) b k
