@@ -179,11 +179,14 @@ noncomputable def Model.observedLaw (m : Model Ω) (μ : Measure Ω) :
 /-- Measurability of a membership test into `Bool`. Field-neutral and absent from
 Mathlib at the pin — a `ForMathlib/` candidate alongside `Integrable.cond`. -/
 private lemma measurable_decide_mem {α : Type*} [MeasurableSpace α] {s : Set α}
-    (hs : MeasurableSet s) : Measurable fun x ↦ decide (x ∈ s) := by
-  have h : (fun x ↦ decide (x ∈ s)) = s.piecewise (fun _ ↦ true) (fun _ ↦ false) := by
+    (hs : MeasurableSet s) :
+    Measurable fun x ↦ @decide (x ∈ s) (Classical.propDecidable _) := by
+  classical
+  have hEq : (fun x ↦ @decide (x ∈ s) (Classical.propDecidable _))
+      = s.piecewise (fun _ ↦ true) (fun _ ↦ false) := by
     funext x
     by_cases hx : x ∈ s <;> simp [hx]
-  rw [h]
+  rw [hEq]
   exact Measurable.piecewise measurable_const measurable_const hs
 
 /-- The mean over one assignment group, read off the joint law: `k` reads the
@@ -233,8 +236,8 @@ lemma Model.aemeasurable_observedTriple (m : Model Ω) {μ : Measure Ω}
     rw [Model.observed_outcome_post]
     exact AEMeasurable.add (find (m.Y true .post) h₁ m.treated hT)
       (find (m.Y false .post) h₀ m.treatedᶜ hT.compl)
-  exact AEMeasurable.prodMk (AEMeasurable.prodMk hpre.aemeasurable hpost)
-    (measurable_decide_mem hT).aemeasurable
+  exact AEMeasurable.prodMk hpre.aemeasurable
+    (AEMeasurable.prodMk hpost (measurable_decide_mem hT).aemeasurable)
 
 end Law
 
