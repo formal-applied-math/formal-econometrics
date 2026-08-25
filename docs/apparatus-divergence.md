@@ -91,6 +91,12 @@ config-driven, and `mathfin.toml` should carry the routing table.
 | HuggingFace dataset publication | `hf_dataset.py` was copied and renamed but no dataset exists; nothing publishes it | The corpus is worth publishing |
 | `.gitattributes` ledger merge driver | Single-branch repo with one entry; the flagship needed it after a real merge dropped a row | The first parallel branch |
 
+## Additions (divergence in the other direction — apparatus this repo has that the flagship does not)
+
+| Added | Class | Why | Fold upstream when |
+|---|---|---|---|
+| `.github/workflows/verify.yml` (2026-08-24) | (b) a genuine parameter the schema lacks | Full-environment batch verification on a runner: pytest + `lake build` + `ledger verify --stale --exec` with `LEDGER_EXEC_LOCAL=1`, then ledger write-back to the branch. Exists because the flagship's verify path assumes the local daemon, and batch re-verification belongs on 16 GB runners by the memory doctrine; here it also carried the B1 carrier refactor while the dev box's Lean slot was held by another session | Runbook 04 genericize — the exec-path invocation and the persist step belong in the flagship's CI story too |
+
 ## Rule while the copy stands
 
 **Record divergence; do not fix it upstream yet.** Every line of copied tooling

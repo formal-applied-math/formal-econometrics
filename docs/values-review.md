@@ -55,6 +55,10 @@ throughout.
    a functional of it. This closes the gap the standing pass found and is the single
    upgrade that makes the library's central claim fully type-enforced. Phase 1,
    before IV/LATE, because every later design inherits the carrier.
+   ✅ **Executed 2026-08-24** (`Econometrics.Model.observedLaw`, `condMeanLaw`,
+   `didContrast` over `Measure (ℝ × ℝ × Bool)`); see
+   [`phase0-verdict.md`](phase0-verdict.md)'s closure note. No hypothesis entered or
+   left the identification theorem.
 2. **B2 — upstream `MeasureTheory.Integrable.cond`.** Field-neutral, three lines,
    genuinely absent from Mathlib. The first `ForMathlib/` candidate the program has
    produced, and much smaller than the Brouwer tower runbook 05 expected.

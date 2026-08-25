@@ -19,22 +19,26 @@ Two types carry the whole idea:
 * `Model` — the counterfactual object behind the data: an outcome for every unit
   under every arm, of which exactly one is ever realized.
 
-An estimand is a function of a `Model`. An estimator is a function of `Observed`.
-*Identification* is a theorem equating the two. Because `Observed` is a type rather
-than a comment, a term of type `Observed Ω → ℝ` cannot quietly consult a
-counterfactual: that much is enforced by elaboration rather than asserted in prose.
+An estimand is a function of a `Model`. An estimator is a function of *the law of
+the observables*: the pushforward of the realized data along the population
+measure, a measure on `ℝ × ℝ × Bool` — a sample space `Ω` never touches.
+*Identification* is a theorem equating the two. Because the two carriers are types
+rather than comments, an estimator cannot quietly consult a counterfactual — and
+cannot quietly consult the population either: both failures are blocked by
+elaboration rather than asserted in prose.
 
-**What the type does not yet enforce.** These functionals also take the measure `μ`,
-which lives on the same `Ω` the potential outcomes do. So the type rules out reading
-a counterfactual, not dependence on the full population measure; the stronger
-statement — that an estimand depends only on the *law* of the observables — needs
-the pushforward of `(outcome, treated)` as the carrier, and is a phase-1 upgrade
-rather than something claimed here.
+The layering is deliberate. `Observed` is the realized data as functions on `Ω`;
+`Model.observedLaw` is the law those functions induce. Estimators are written
+against the second, so their signature says what identification claims: dependence
+on the data distribution and nothing else.
 
 ## Main definitions
 
 * `Econometrics.Observed`, `Econometrics.Model`, `Econometrics.Model.observed`
+* `Econometrics.Model.observedTriple`, `Econometrics.Model.observedLaw` — the
+  realized data and the law it induces
 * `Econometrics.condMean` — the mean of a function on a sub-population
+* `Econometrics.condMeanLaw` — the mean of one assignment group, read off the law
 * `Econometrics.Model.att` — the average treatment effect on the treated
 -/
 
@@ -133,5 +137,107 @@ noncomputable def Model.att (m : Model Ω) (μ : Measure Ω) : ℝ :=
   condMean μ m.treated (m.Y true .post - m.Y false .post)
 
 end Mean
+
+/-! ### The law of the observables
+
+The carrier estimators consume. `condMean` integrates against measures on `Ω` —
+the space the counterfactuals live on — so a functional written against it could
+in principle depend on more than the data. This section moves the observable side
+onto the pushforward of the realized data, a measure on a sample space that has no
+`Ω` in it, where there is nothing else to depend on.
+
+Degeneracy is handled exactly as `condMean` handles it, by the same lemma: a group
+carrying zero probability contributes a zero mean, because `ProbabilityTheory.cond`
+degenerates to the zero measure — no positivity hypothesis is ever spent. -/
+
+section Law
+
+variable [MeasurableSpace Ω]
+
+/-- The realized data point: the realized outcome pair (pre, post) together with
+the assignment. The pushforward of this triple is the law of the observables.
+
+The assignment coordinate is `decide (ω ∈ treated)` rather than an `if`, keeping
+the definition instance-free; its measurability is
+`measurable_decide_mem` below. -/
+noncomputable def Model.observedTriple (m : Model Ω) : Ω → ℝ × ℝ × Bool :=
+  fun ω ↦ (m.Y false .pre ω, m.observed.outcome .post ω, decide (ω ∈ m.treated))
+
+/-- The law of the observables: the pushforward of the realized triple along `μ`.
+
+Defined for every model and measure. `Measure.map` sends a realization that is not
+a random element (not `AEMeasurable`) to the zero measure instead of failing; it
+is the downstream theorem's hypotheses that make the triple a random element, and
+where they fail this degrades honestly rather than erroring. No regularity
+assumption is spent here. -/
+noncomputable def Model.observedLaw (m : Model Ω) (μ : Measure Ω) :
+    Measure (ℝ × ℝ × Bool) :=
+  μ.map m.observedTriple
+
+/-- Measurability of a membership test into `Bool`. Field-neutral and absent from
+Mathlib at the pin — a `ForMathlib/` candidate alongside `Integrable.cond`. -/
+private lemma measurable_decide_mem {α : Type*} [MeasurableSpace α] {s : Set α}
+    (hs : MeasurableSet s) : Measurable fun x ↦ decide (x ∈ s) := by
+  have h : (fun x ↦ decide (x ∈ s)) = s.piecewise (fun _ ↦ true) (fun _ ↦ false) := by
+    funext x
+    by_cases hx : x ∈ s <;> simp [hx]
+  rw [h]
+  exact Measurable.piecewise measurable_const measurable_const hs
+
+/-- The mean over one assignment group, read off the joint law: `k` reads the
+realized outcome pair (pre, post), and conditioning happens on the fiber of the
+assignment coordinate — inside the data's sample space, not on `Ω`. -/
+noncomputable def condMeanLaw (ν : Measure (ℝ × ℝ × Bool)) (b : Bool)
+    (k : ℝ → ℝ → ℝ) : ℝ :=
+  ∫ x, k x.1 x.2.1 ∂(ν[{y : ℝ × ℝ × Bool | y.2.2 = b}])
+
+lemma groupSet_measurable (b : Bool) :
+    MeasurableSet ({y : ℝ × ℝ × Bool | y.2.2 = b} : Set _) :=
+  (measurableSet_singleton b).preimage (measurable_snd.comp measurable_snd)
+
+/-- Group means computed from a pushforward are group means on the population:
+conditioning commutes with pushing forward. This is the bridge an identification
+theorem crosses — it is what lets an estimator written against the law be compared
+with an estimand written against the population measure. No measurability is
+required of the fiber itself; `AEMeasurable f μ` is all the transfer consumes. -/
+lemma condMeanLaw_map {Ω : Type*} [MeasurableSpace Ω] {f : Ω → ℝ × ℝ × Bool}
+    {μ : Measure Ω} (hf : AEMeasurable f μ) (b : Bool) (k : ℝ → ℝ → ℝ)
+    (hg : AEStronglyMeasurable
+      (fun y : ℝ × ℝ × Bool => k y.1 y.2.1) (μ.map f)) :
+    condMeanLaw (μ.map f) b k
+      = condMean μ {ω | (f ω).2.2 = b} fun ω ↦ k (f ω).1 (f ω).2.1 := by
+  have hpre : ({y : ℝ × ℝ × Bool | y.2.2 = b} : Set _).preimage f
+      = {ω | (f ω).2.2 = b} := rfl
+  rw [condMeanLaw, ProbabilityTheory.cond, integral_smul_measure,
+    Measure.map_apply_of_aemeasurable hf (groupSet_measurable b),
+    setIntegral_map (groupSet_measurable b) hg hf]
+  rw [condMean, ProbabilityTheory.cond, integral_smul_measure]
+  rfl
+
+/-- The realization of a model is a random element whenever the identification
+theorem's hypotheses hold: integrability of the three potential outcomes that
+appear supplies the a.e.-measurability of their coordinates, and measurability of
+the treated set does the assignment coordinate. This is why `observedLaw` spends
+no regularity hypothesis — where the hypotheses fail, the law degrades honestly to
+the zero measure instead of erroring, and statements about it stay well-posed. -/
+lemma Model.aemeasurable_observedTriple (m : Model Ω) {μ : Measure Ω}
+    (hT : MeasurableSet m.treated)
+    (h₁ : Integrable (m.Y true .post) μ)
+    (h₀ : Integrable (m.Y false .post) μ)
+    (hpre : Integrable (m.Y false .pre) μ) :
+    AEMeasurable m.observedTriple μ := by
+  have find (X : Ω → ℝ) (hX : Integrable X μ) (s : Set Ω) (hs : MeasurableSet s) :
+      AEMeasurable (s.indicator X) μ :=
+    (aemeasurable_indicator_iff hs).2 (hX.aemeasurable.mono_measure Measure.restrict_le_self)
+  have hpost : AEMeasurable (m.observed.outcome .post) μ := by
+    rw [Model.observed_outcome_post]
+    exact AEMeasurable.add (find (m.Y true .post) h₁ m.treated hT)
+      (find (m.Y false .post) h₀ m.treatedᶜ hT.compl)
+  show AEMeasurable
+    (fun ω ↦ ((m.Y false .pre ω, m.observed.outcome .post ω), decide (ω ∈ m.treated))) μ
+  exact AEMeasurable.prodMk (AEMeasurable.prodMk hpre.aemeasurable hpost)
+    (measurable_decide_mem hT).aemeasurable
+
+end Law
 
 end Econometrics
