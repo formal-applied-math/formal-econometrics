@@ -91,6 +91,8 @@ end Econometrics
 
 namespace Econometrics
 
+variable {Ω : Type*} [MeasurableSpace Ω]
+
 /-! ### What the treated and control groups actually realize -/
 
 /-- On the treated sub-population, the realized post-period outcome *is* the treated
@@ -129,8 +131,8 @@ lemma condMeanLaw_observedTriple (m : Model Ω) (μ : Measure Ω)
       (fun y : ℝ × ℝ × Bool => k y.1 y.2.1) (μ.map m.observedTriple)) :
     condMeanLaw (m.observedLaw μ) b k
       = condMean μ s fun ω ↦ k (m.Y false .pre ω) (m.observed.outcome .post ω) := by
-  rw [Model.observedLaw,
-    condMeanLaw_map (m.aemeasurable_observedTriple hT h₁ h₀ hpre) b k hg]
+  simp only [Model.observedLaw]
+  rw [condMeanLaw_map (m.aemeasurable_observedTriple hT h₁ h₀ hpre) b k hg]
   rwa [hs]
 
 /-! ### Identification -/
