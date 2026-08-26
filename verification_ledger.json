@@ -5,10 +5,10 @@
   "entries": {
     "did-att-1": {
       "benchmark_file": "identification.json",
-      "date": "2026-08-10",
-      "elapsed_s": 11.3,
-      "input_hash": "7141bf6e7d4afbdad414e68040ba6eea59e1f43a527c4607b9264a7a091ebe2d",
-      "verified_at_commit": "b397136"
+      "date": "2026-08-26",
+      "elapsed_s": 6.4,
+      "input_hash": "d8b4a6b082bc1fc4730f71b5300483d10f441879928cbd7355601c6de53f7eca",
+      "verified_at_commit": "77e3fc7"
     }
   }
 }
