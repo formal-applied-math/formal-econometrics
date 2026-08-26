@@ -25,6 +25,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # the PR event checks out a detached merge commit; the persist step
+          # needs the actual branch to push the re-verified ledger onto
+          ref: ${{ github.head_ref || github.ref }}
 
       - name: Python gates (tests)
         run: |
