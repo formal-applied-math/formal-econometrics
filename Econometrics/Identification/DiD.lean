@@ -126,13 +126,14 @@ lemma condMeanLaw_observedTriple (m : Model Ω) (μ : Measure Ω)
     (h₀ : Integrable (m.Y false .post) μ)
     (hpre : Integrable (m.Y false .pre) μ)
     (b : Bool) (k : ℝ → ℝ → ℝ) (s : Set Ω)
-    (hs : {ω | (m.observedTriple ω).2.2 = b} = s)
+    (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s)
     (hg : AEStronglyMeasurable
       (fun y : ℝ × ℝ × Bool => k y.1 y.2.1) (μ.map m.observedTriple)) :
     condMeanLaw (m.observedLaw μ) b k
       = condMean μ s fun ω ↦ k (m.Y false .pre ω) (m.observed.outcome .post ω) := by
   simp only [Model.observedLaw]
   rw [condMeanLaw_map (m.aemeasurable_observedTriple hT h₁ h₀ hpre) b k hg]
+  simp only [Model.observedTriple]
   rwa [hs]
 
 /-! ### Identification -/
@@ -164,19 +165,18 @@ theorem Model.att_eq_didContrast (m : Model Ω) (μ : Measure Ω)
         = condMean μ s (m.Y false .post) - condMean μ s (m.Y false .pre) :=
     condMean_sub (h₀.cond s) (hpre.cond s)
   rw [Model.ParallelTrends, key, key] at hPT
-  have hmean (b : Bool) (s : Set Ω) (hs : {ω | (m.observedTriple ω).2.2 = b} = s)
+  have hmean (b : Bool) (s : Set Ω)
+      (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s)
       (k : ℝ → ℝ → ℝ)
       (hM : Measurable fun y : ℝ × ℝ × Bool => k y.1 y.2.1) :
       condMeanLaw (m.observedLaw μ) b k
         = condMean μ s fun ω ↦ k (m.Y false .pre ω) (m.observed.outcome .post ω) :=
     condMeanLaw_observedTriple m μ hT h₁ h₀ hpre b k s hs hM.aestronglyMeasurable
   rw [didContrast, Model.att, condMean_sub (h₁.cond _) (h₀.cond _)]
-  rw [hmean true m.treated (by simp) (fun p _ ↦ p)
-      (measurable_fst.comp measurable_fst),
+  rw [hmean true m.treated (by simp) (fun p _ ↦ p) measurable_fst,
     hmean true m.treated (by simp) (fun _ q ↦ q)
       (measurable_fst.comp measurable_snd),
-    hmean false m.treatedᶜ (by simp) (fun p _ ↦ p)
-      (measurable_fst.comp measurable_fst),
+    hmean false m.treatedᶜ (by simp) (fun p _ ↦ p) measurable_fst,
     hmean false m.treatedᶜ (by simp) (fun _ q ↦ q)
       (measurable_fst.comp measurable_snd)]
   simp only [Model.observed_treated, Model.observed_outcome_pre]
