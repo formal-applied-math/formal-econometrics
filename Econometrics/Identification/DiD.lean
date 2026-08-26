@@ -134,7 +134,7 @@ lemma condMeanLaw_observedTriple (m : Model Ω) (μ : Measure Ω)
   simp only [Model.observedLaw]
   rw [condMeanLaw_map (m.aemeasurable_observedTriple hT h₁ h₀ hpre) b k hg]
   simp only [Model.observedTriple]
-  rwa [hs]
+  rw [hs]
 
 /-! ### Identification -/
 
@@ -173,11 +173,17 @@ theorem Model.att_eq_didContrast (m : Model Ω) (μ : Measure Ω)
         = condMean μ s fun ω ↦ k (m.Y false .pre ω) (m.observed.outcome .post ω) :=
     condMeanLaw_observedTriple m μ hT h₁ h₀ hpre b k s hs hM.aestronglyMeasurable
   rw [didContrast, Model.att, condMean_sub (h₁.cond _) (h₀.cond _)]
-  rw [hmean true m.treated (by simp) (fun p _ ↦ p) measurable_fst,
-    hmean true m.treated (by simp) (fun _ q ↦ q)
+  have hfibT : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = true}
+      = m.treated := by
+    ext ω; simp
+  have hfibC : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = false}
+      = m.treatedᶜ := by
+    ext ω; simp [decide_eq_false_iff_not]
+  rw [hmean true m.treated hfibT (fun p _ ↦ p) measurable_fst,
+    hmean true m.treated hfibT (fun _ q ↦ q)
       (measurable_fst.comp measurable_snd),
-    hmean false m.treatedᶜ (by simp) (fun p _ ↦ p) measurable_fst,
-    hmean false m.treatedᶜ (by simp) (fun _ q ↦ q)
+    hmean false m.treatedᶜ hfibC (fun p _ ↦ p) measurable_fst,
+    hmean false m.treatedᶜ hfibC (fun _ q ↦ q)
       (measurable_fst.comp measurable_snd)]
   simp only [Model.observed_treated, Model.observed_outcome_pre]
   rw [m.condMean_observed_post_treated μ hT, m.condMean_observed_post_control μ hT]
