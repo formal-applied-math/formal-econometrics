@@ -84,8 +84,8 @@ potential outcomes nor any other feature of `μ` — exists for this functional 
 depend on, which is the stronger half of "identified", enforced by elaboration
 rather than asserted in prose. -/
 noncomputable def didContrast (ν : Measure (ℝ × ℝ × Bool)) : ℝ :=
-  (condMeanLaw ν true (fun p _ ↦ p) - condMeanLaw ν true (fun _ q ↦ q))
-    - (condMeanLaw ν false (fun p _ ↦ p) - condMeanLaw ν false (fun _ q ↦ q))
+  (condMeanLaw ν true (fun _ q ↦ q) - condMeanLaw ν true (fun p _ ↦ p))
+    - (condMeanLaw ν false (fun _ q ↦ q) - condMeanLaw ν false (fun p _ ↦ p))
 
 end Econometrics
 
@@ -120,7 +120,7 @@ the population-side conditional mean of that functional: the assignment fiber of
 law *is* the group as a subset of `Ω`, and the law's outcome coordinates *are* the
 realized outcomes. Every identification argument here crosses this bridge once,
 moving each of the four observable means off `Ω`. -/
-lemma condMeanLaw_observedTriple (m : Model Ω) (μ : Measure Ω)
+private lemma condMeanLaw_observedTriple_aux (m : Model Ω) (μ : Measure Ω)
     (hT : MeasurableSet m.treated)
     (h₁ : Integrable (m.Y true .post) μ)
     (h₀ : Integrable (m.Y false .post) μ)
@@ -135,6 +135,33 @@ lemma condMeanLaw_observedTriple (m : Model Ω) (μ : Measure Ω)
   rw [condMeanLaw_map (m.aemeasurable_observedTriple hT h₁ h₀ hpre) b k hg]
   simp only [Model.observedTriple]
   rw [hs]
+
+/-- The law-side pre-period mean on an assignment group is the population
+conditional mean of the realized pre outcome. -/
+lemma condMeanLaw_pre_observedTriple (m : Model Ω) (μ : Measure Ω)
+    (hT : MeasurableSet m.treated)
+    (h₁ : Integrable (m.Y true .post) μ)
+    (h₀ : Integrable (m.Y false .post) μ)
+    (hpre : Integrable (m.Y false .pre) μ)
+    (b : Bool) (s : Set Ω)
+    (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s) :
+    condMeanLaw (m.observedLaw μ) b (fun p _ ↦ p)
+      = condMean μ s (m.Y false .pre) :=
+  condMeanLaw_observedTriple_aux m μ hT h₁ h₀ hpre b _ s hs measurable_fst
+
+/-- The law-side post-period mean on an assignment group is the population
+conditional mean of the realized post outcome. -/
+lemma condMeanLaw_post_observedTriple (m : Model Ω) (μ : Measure Ω)
+    (hT : MeasurableSet m.treated)
+    (h₁ : Integrable (m.Y true .post) μ)
+    (h₀ : Integrable (m.Y false .post) μ)
+    (hpre : Integrable (m.Y false .pre) μ)
+    (b : Bool) (s : Set Ω)
+    (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s) :
+    condMeanLaw (m.observedLaw μ) b (fun _ q ↦ q)
+      = condMean μ s (m.observed.outcome .post) :=
+  condMeanLaw_observedTriple_aux m μ hT h₁ h₀ hpre b _ s hs
+    (measurable_fst.comp measurable_snd)
 
 /-! ### Identification -/
 
@@ -165,28 +192,18 @@ theorem Model.att_eq_didContrast (m : Model Ω) (μ : Measure Ω)
         = condMean μ s (m.Y false .post) - condMean μ s (m.Y false .pre) :=
     condMean_sub (h₀.cond s) (hpre.cond s)
   rw [Model.ParallelTrends, key, key] at hPT
-  have hmean (b : Bool) (s : Set Ω)
-      (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s)
-      (k : ℝ → ℝ → ℝ)
-      (hM : Measurable fun y : ℝ × ℝ × Bool => k y.1 y.2.1) :
-      condMeanLaw (m.observedLaw μ) b k
-        = condMean μ s fun ω ↦ k (m.Y false .pre ω) (m.observed.outcome .post ω) :=
-    condMeanLaw_observedTriple m μ hT h₁ h₀ hpre b k s hs hM.aestronglyMeasurable
-  rw [didContrast, Model.att, condMean_sub (h₁.cond _) (h₀.cond _)]
   have hfibT : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = true}
       = m.treated := by
     ext ω; simp
   have hfibC : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = false}
       = m.treatedᶜ := by
     ext ω; simp [decide_eq_false_iff_not]
-  rw [hmean true m.treated hfibT (fun p _ ↦ p) measurable_fst,
-    hmean true m.treated hfibT (fun _ q ↦ q)
-      (measurable_fst.comp measurable_snd),
-    hmean false m.treatedᶜ hfibC (fun p _ ↦ p) measurable_fst,
-    hmean false m.treatedᶜ hfibC (fun _ q ↦ q)
-      (measurable_fst.comp measurable_snd)]
-  simp only [Model.observed_treated, Model.observed_outcome_pre]
-  rw [m.condMean_observed_post_treated μ hT, m.condMean_observed_post_control μ hT]
+  rw [didContrast, Model.att, condMean_sub (h₁.cond _) (h₀.cond _),
+    condMeanLaw_post_observedTriple m μ hT h₁ h₀ hpre true m.treated hfibT,
+    condMeanLaw_pre_observedTriple m μ hT h₁ h₀ hpre true m.treated hfibT,
+    condMeanLaw_post_observedTriple m μ hT h₁ h₀ hpre false m.treatedᶜ hfibC,
+    condMeanLaw_pre_observedTriple m μ hT h₁ h₀ hpre false m.treatedᶜ hfibC,
+    m.condMean_observed_post_treated μ hT, m.condMean_observed_post_control μ hT]
   linarith
 
 end Econometrics
