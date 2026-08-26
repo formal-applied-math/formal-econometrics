@@ -12,16 +12,20 @@ public import Econometrics.Identification.PotentialOutcomes
 
 The average treatment effect on the treated is a functional of counterfactuals — it
 asks what treated units *would have* done untreated, which is never observed. Under
-parallel trends it nevertheless equals a contrast that never reads a counterfactual.
+parallel trends it nevertheless equals a contrast computed from the joint law of the
+realized data alone.
 
 That is the whole shape of an identification theorem, and here it is literally the
-shape of the statement: `Model.att` takes a `Model`, `Observed.didContrast` takes an
-`Observed`, and the theorem says they agree.
+shape of the statement: `Model.att` takes a `Model` and the population measure;
+`didContrast` takes a measure on `ℝ × ℝ × Bool` — the sample space of the data, in
+which `Ω` never appears. The theorem equates them, and the types carry the claim:
+the contrast cannot read a counterfactual because no counterfactual exists in its
+signature at all.
 
 ## Main results
 
 * `Econometrics.Model.ParallelTrends` — the identifying restriction
-* `Econometrics.Observed.didContrast` — the estimand's observable twin
+* `Econometrics.didContrast` — the estimand's observable twin, carried by the law
 * `Econometrics.Model.att_eq_didContrast` — the identification theorem
 
 ## Scope
@@ -29,11 +33,6 @@ shape of the statement: `Model.att` takes a `Model`, `Observed.didContrast` take
 Two periods, two groups, a binary treatment, and no covariates. Conditional parallel
 trends, staggered adoption, repeated cross sections, and the negative results on
 two-way fixed-effects estimators under heterogeneous timing are all outside it.
-
-Both sides of the identification theorem take the population measure `μ` as an
-argument. The contrast reads no counterfactual, which is the substantive half of
-"identified"; restating it as a functional of the observable *law* is the phase-1
-strengthening.
 -/
 
 @[expose] public section
@@ -77,15 +76,22 @@ def Model.ParallelTrends (m : Model Ω) (μ : Measure Ω) : Prop :=
     = condMean μ m.treatedᶜ (m.Y false .post - m.Y false .pre)
 
 /-- The difference-in-differences contrast: the treated group's before/after change,
-minus the control group's.
+minus the control group's, each of the four terms a conditional mean read off the
+joint law of the realized data.
 
-Every outcome argument is a field of `Observed`, so no counterfactual is read. It
-does still integrate against the population measure `μ`, so this is "does not consult
-a potential outcome", not yet the stronger "depends only on the law of the
-observables" — that reformulation is phase 1. -/
-noncomputable def Observed.didContrast (o : Observed Ω) (μ : Measure Ω) : ℝ :=
-  (condMean μ o.treated (o.outcome .post) - condMean μ o.treated (o.outcome .pre))
-    - (condMean μ o.treatedᶜ (o.outcome .post) - condMean μ o.treatedᶜ (o.outcome .pre))
+There is no `Ω` in the signature. Nothing on the population space — neither the
+potential outcomes nor any other feature of `μ` — exists for this functional to
+depend on, which is the stronger half of "identified", enforced by elaboration
+rather than asserted in prose. -/
+noncomputable def didContrast (ν : Measure (ℝ × ℝ × Bool)) : ℝ :=
+  (condMeanLaw ν true (fun _ q ↦ q) - condMeanLaw ν true (fun p _ ↦ p))
+    - (condMeanLaw ν false (fun _ q ↦ q) - condMeanLaw ν false (fun p _ ↦ p))
+
+end Econometrics
+
+namespace Econometrics
+
+variable {Ω : Type*} [MeasurableSpace Ω]
 
 /-! ### What the treated and control groups actually realize -/
 
@@ -109,12 +115,68 @@ lemma Model.condMean_observed_post_control (m : Model Ω) (μ : Measure Ω)
     simp [Model.observed_outcome_post, Set.indicator_of_mem hω,
       Set.indicator_of_notMem (Set.notMem_of_mem_compl hω)]
 
+/-- On any assignment group, a law-side mean of a functional of the realized pair is
+the population-side conditional mean of that functional: the assignment fiber of the
+law *is* the group as a subset of `Ω`, and the law's outcome coordinates *are* the
+realized outcomes. Every identification argument here crosses this bridge once,
+moving each of the four observable means off `Ω`. -/
+private lemma condMeanLaw_observedTriple_aux (m : Model Ω) (μ : Measure Ω)
+    (hT : MeasurableSet m.treated)
+    (h₁ : Integrable (m.Y true .post) μ)
+    (h₀ : Integrable (m.Y false .post) μ)
+    (hpre : Integrable (m.Y false .pre) μ)
+    (b : Bool) (k : ℝ → ℝ → ℝ) (s : Set Ω)
+    (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s)
+    (hg : AEStronglyMeasurable
+      (fun y : ℝ × ℝ × Bool => k y.1 y.2.1) (μ.map m.observedTriple)) :
+    condMeanLaw (m.observedLaw μ) b k
+      = condMean μ s fun ω ↦ k (m.Y false .pre ω) (m.observed.outcome .post ω) := by
+  simp only [Model.observedLaw]
+  rw [condMeanLaw_map (m.aemeasurable_observedTriple hT h₁ h₀ hpre) b k hg]
+  simp only [Model.observedTriple]
+  rw [hs]
+
+/-- The law-side pre-period mean on an assignment group is the population
+conditional mean of the realized pre outcome. -/
+lemma condMeanLaw_pre_observedTriple (m : Model Ω) (μ : Measure Ω)
+    (hT : MeasurableSet m.treated)
+    (h₁ : Integrable (m.Y true .post) μ)
+    (h₀ : Integrable (m.Y false .post) μ)
+    (hpre : Integrable (m.Y false .pre) μ)
+    (b : Bool) (s : Set Ω)
+    (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s) :
+    condMeanLaw (m.observedLaw μ) b (fun p _ ↦ p)
+      = condMean μ s (m.Y false .pre) :=
+  condMeanLaw_observedTriple_aux m μ hT h₁ h₀ hpre b _ s hs
+    measurable_fst.aestronglyMeasurable
+
+/-- The law-side post-period mean on an assignment group is the population
+conditional mean of the realized post outcome. -/
+lemma condMeanLaw_post_observedTriple (m : Model Ω) (μ : Measure Ω)
+    (hT : MeasurableSet m.treated)
+    (h₁ : Integrable (m.Y true .post) μ)
+    (h₀ : Integrable (m.Y false .post) μ)
+    (hpre : Integrable (m.Y false .pre) μ)
+    (b : Bool) (s : Set Ω)
+    (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s) :
+    condMeanLaw (m.observedLaw μ) b (fun _ q ↦ q)
+      = condMean μ s (m.observed.outcome .post) :=
+  condMeanLaw_observedTriple_aux m μ hT h₁ h₀ hpre b _ s hs
+    (measurable_fst.comp measurable_snd).aestronglyMeasurable
+
 /-! ### Identification -/
 
 /-- **Parallel trends identifies the ATT.** The average treatment effect on the
 treated — which reads the counterfactual `Y false .post` on treated units — equals
-the difference-in-differences contrast, which reads only realized outcomes and the
-treatment indicator.
+the difference-in-differences contrast, whose signature contains only the joint law
+of the realized data.
+
+Same hypotheses as ever — measurability of the treated set, integrability of the
+three potential outcomes that appear, parallel trends — and none spent on the
+carrier: the integrabilities double as the statement that the realization is a
+random element, so the law is the honest pushforward rather than the zero-measure
+fallback (and if `μ` itself is zero, both sides are zero and the theorem holds
+vacuously).
 
 The integrability hypotheses are on `μ` itself, not on the conditioned measures:
 `Integrable.cond` transfers them, and assuming an outcome has a finite mean is the
@@ -125,15 +187,24 @@ theorem Model.att_eq_didContrast (m : Model Ω) (μ : Measure Ω)
     (h₀ : Integrable (m.Y false .post) μ)
     (hpre : Integrable (m.Y false .pre) μ)
     (hPT : m.ParallelTrends μ) :
-    m.att μ = m.observed.didContrast μ := by
+    m.att μ = didContrast (m.observedLaw μ) := by
   have key (s : Set Ω) :
       condMean μ s (m.Y false .post - m.Y false .pre)
         = condMean μ s (m.Y false .post) - condMean μ s (m.Y false .pre) :=
     condMean_sub (h₀.cond s) (hpre.cond s)
   rw [Model.ParallelTrends, key, key] at hPT
-  rw [Model.att, condMean_sub (h₁.cond _) (h₀.cond _), Observed.didContrast]
-  simp only [Model.observed_treated, Model.observed_outcome_pre]
-  rw [m.condMean_observed_post_treated μ hT, m.condMean_observed_post_control μ hT]
+  have hfibT : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = true}
+      = m.treated := by
+    ext ω; simp
+  have hfibC : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = false}
+      = m.treatedᶜ := by
+    ext ω; simp [decide_eq_false_iff_not]
+  rw [didContrast, Model.att, condMean_sub (h₁.cond _) (h₀.cond _),
+    condMeanLaw_post_observedTriple m μ hT h₁ h₀ hpre true m.treated hfibT,
+    condMeanLaw_pre_observedTriple m μ hT h₁ h₀ hpre true m.treated hfibT,
+    condMeanLaw_post_observedTriple m μ hT h₁ h₀ hpre false m.treatedᶜ hfibC,
+    condMeanLaw_pre_observedTriple m μ hT h₁ h₀ hpre false m.treatedᶜ hfibC,
+    m.condMean_observed_post_treated μ hT, m.condMean_observed_post_control μ hT]
   linarith
 
 end Econometrics

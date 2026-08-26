@@ -78,10 +78,24 @@ which lives on the same `Ω` as the potential outcomes, so the statement is not 
 is the first phase-1 task, before IV/LATE, because every later design inherits the
 carrier.
 
+> **Closed 2026-08-24 (issue #4, the first phase-1 task).** The observable side now
+> lives on `Measure (ℝ × ℝ × Bool)` — the pushforward of `(realized pre outcome,
+> realized post outcome, assignment)` — and `didContrast` takes *only* that measure:
+> its signature contains no `Ω`, so dependence on anything but the law of the
+> observables is now a type error rather than a discipline. Two design facts worth
+> keeping from how it landed: `Measure.map` at this pin already sends a
+> non-random-element realization to the zero measure, so `Model.observedLaw` needs
+> no regularity hypothesis of its own — the theorem's integrability hypotheses rule
+> the degenerate case out exactly where they were already being paid; and no new
+> hypothesis entered the identification theorem, which holds under the same five as
+> before the refactor. The residual risk below is unaffected by this: it concerns
+> the other conditioning route.
+
 ## Consequences for the program
 
-- **Phase 1 proceeds**, with B1 first: restate the observable side over the
-  pushforward law. Doing it after IV/LATE would mean rewriting them.
+- ~~**Phase 1 proceeds**, with B1 first~~ **B1 done (2026-08-24)**: the observable
+  side is carried by the pushforward law, so IV/LATE inherit a carrier that already
+  says what identification claims. Phase 1 proceeds with what B1 left open:
 - **The `condExp` bridge is the gating experiment for RDD/IV**, not a nice-to-have.
   Run it early in phase 1 as its own small probe; if it is ugly, that is the phase-1
   version of this document's question and it deserves the same treatment.

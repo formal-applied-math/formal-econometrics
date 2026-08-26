@@ -1,0 +1,61 @@
+name: verify
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# Full-environment batch verification. This box doctrine puts batch work on
+# runners (16 GB) rather than the 10 GB dev box, and this workflow is where it
+# lands for this library: everything build.yml runs, plus the one gate a cold
+# PR build cannot carry — re-verifying every stale benchmark snippet below the
+# elaborator (`ledger verify --exec`, plain `lake env lean`, no daemon).
+#
+# Re-verification updates verification_ledger.json on the runner; the result is
+# committed back to the branch, exactly like the foundry's persist step, so a
+# green run leaves the tree honestly fresh rather than fresh somewhere else.
+# Machine-produced verdicts, human-owned merge: nothing here bypasses review.
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: pytest + lake build + ledger re-verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # the PR event checks out a detached merge commit; the persist step
+          # needs the actual branch to push the re-verified ledger onto
+          ref: ${{ github.head_ref || github.ref }}
+
+      - name: Python gates (tests)
+        run: |
+          pip install --quiet pytest
+          python3 -m pytest tests/ -q
+
+      - name: Build (elan + Mathlib cache + lake build)
+        uses: leanprover/lean-action@v1
+
+      - name: Re-verify stale entries (exec, local)
+        env:
+          LEDGER_EXEC_LOCAL: "1"
+        run: python3 -m tools.verify.ledger verify --stale --exec
+
+      - name: Ledger + corpus freshness
+        run: |
+          python3 -m tools.verify.ledger status
+          python3 -m tools.formalization_yaml --check
+
+      - name: Persist re-verified ledger to the branch
+        run: |
+          if git diff --quiet verification_ledger.json; then
+            echo "ledger unchanged"
+          else
+            git config user.name "verify-workflow"
+            git config user.email "verify-workflow@users.noreply.github.com"
+            git add verification_ledger.json
+            git commit -m "ledger: re-verify under the b1 carrier (runner, exec path)"
+            git push
+          fi
