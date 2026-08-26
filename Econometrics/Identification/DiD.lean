@@ -147,7 +147,8 @@ lemma condMeanLaw_pre_observedTriple (m : Model Ω) (μ : Measure Ω)
     (hs : {ω | @decide (ω ∈ m.treated) (Classical.propDecidable _) = b} = s) :
     condMeanLaw (m.observedLaw μ) b (fun p _ ↦ p)
       = condMean μ s (m.Y false .pre) :=
-  condMeanLaw_observedTriple_aux m μ hT h₁ h₀ hpre b _ s hs measurable_fst
+  condMeanLaw_observedTriple_aux m μ hT h₁ h₀ hpre b _ s hs
+    measurable_fst.aestronglyMeasurable
 
 /-- The law-side post-period mean on an assignment group is the population
 conditional mean of the realized post outcome. -/
@@ -161,7 +162,7 @@ lemma condMeanLaw_post_observedTriple (m : Model Ω) (μ : Measure Ω)
     condMeanLaw (m.observedLaw μ) b (fun _ q ↦ q)
       = condMean μ s (m.observed.outcome .post) :=
   condMeanLaw_observedTriple_aux m μ hT h₁ h₀ hpre b _ s hs
-    (measurable_fst.comp measurable_snd)
+    (measurable_fst.comp measurable_snd).aestronglyMeasurable
 
 /-! ### Identification -/
 
